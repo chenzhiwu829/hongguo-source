@@ -1,0 +1,72 @@
+{
+ "id": "local.x.enhance",
+ "name": "X增强",
+ "version": "1.0",
+ "author": "类名依据 BHTwitter (BandarHL) 开源源码 Tweak.x，时间线注入点同 jinsb 内置 X Lite",
+ "description": "去推广帖/广告、去 Premium 推销、隐藏话题和推荐关注、隐藏浏览量、隐藏 Grok 标签、图片最高画质、关闭敏感内容警告。注入后生效，关掉 X 就失效，需要重新注入。注意别和内置 X Lite 同时开。",
+ "section": "Apps",
+ "app": "com.atebits.Tweetie2",
+ "prefs": [
+  {
+   "default": true,
+   "key": "noads",
+   "kind": "switch",
+   "title": "去推广帖/广告"
+  },
+  {
+   "default": true,
+   "key": "premium",
+   "kind": "switch",
+   "title": "去 Premium 推销"
+  },
+  {
+   "default": true,
+   "key": "topics",
+   "kind": "switch",
+   "title": "隐藏话题和推荐关注"
+  },
+  {
+   "default": true,
+   "key": "views",
+   "kind": "switch",
+   "title": "隐藏浏览量"
+  },
+  {
+   "default": false,
+   "key": "bookmark",
+   "kind": "switch",
+   "title": "隐藏书签按钮"
+  },
+  {
+   "default": true,
+   "key": "grok",
+   "kind": "switch",
+   "title": "隐藏 Grok 标签"
+  },
+  {
+   "default": false,
+   "key": "spaces",
+   "kind": "switch",
+   "title": "隐藏 Spaces 栏"
+  },
+  {
+   "default": true,
+   "key": "quality",
+   "kind": "switch",
+   "title": "图片最高画质"
+  },
+  {
+   "default": true,
+   "key": "sensitive",
+   "kind": "switch",
+   "title": "关闭敏感内容警告"
+  },
+  {
+   "default": false,
+   "key": "unlock",
+   "kind": "switch",
+   "title": "解锁语音/4K上传/简介翻译等"
+  }
+ ],
+ "script": "// X增强 - jinsb app tweak，运行在 X (com.atebits.Tweetie2) 里。\n// 类名/方法名/判断逻辑依据：BHTwitter (github.com/BandarHL/BHTwitter) 开源 Tweak.x；\n// 时间线过滤的注入点 (TFNItemsDataViewController setSections/updateSections) 与\n// jinsb 内置 X Lite 相同（其类名依据 NeoFreeBird）。类不存在时 always/hook 自动无效。\n// 注意：和内置 X Lite 同时注入会重复过滤推广帖，建议只开一个。\n// 没移植的：下载视频/私信媒体保存（要往界面塞按钮和下载逻辑）、发推确认弹窗、\n// 自定义字体/底栏排序/背景图、翻译按钮、长按保存等需要 UI 注入或 block 的功能，\n// jinsb JS 做不到（block 不能从脚本传给 app）。\n\n// ---- 纯开关型：always(类, 方法, 0)=返回 NO/nil/不执行，1=返回 YES ----\nconst groups = {\n  noads: [\n    [\"TFNTwitterAccount\", \"isVideoDynamicAdEnabled\", 0]],\n  premium: [\n    [\"T1ProfileSummaryView\", \"shouldShowGetVerifiedButton\", 0],\n    [\"THFHomeTimelineContainerViewController\", \"_t1_showPremiumUpsellIfNeeded\", 0],\n    [\"THFHomeTimelineContainerViewController\", \"_t1_showPremiumUpsellIfNeededWithScribing:\", 0]],\n  spaces: [\n    [\"T1HomeTimelineItemsViewController\", \"_t1_initializeFleets\", 0],\n    [\"THFHomeTimelineItemsViewController\", \"_t1_initializeFleets\", 0]],\n  quality: [\n    [\"TFNTwitterAccount\", \"photoUploadHighQualityImagesSettingIsVisible\", 1],\n    [\"TFNTwitterAccount\", \"loadingHighestQualityImageVariantPermitted\", 1],\n    [\"TFNTwitterAccount\", \"isDoubleMaxZoomFor4KImagesEnabled\", 1],\n    [\"TFNTwitterMediaUploadConfiguration\", \"photoUploadHighQualityImagesSettingIsVisible\", 1],\n    [\"T1ImageDisplayView\", \"_tfn_shouldUseHighestQualityImage\", 1],\n    [\"T1ImageDisplayView\", \"_tfn_shouldUseHighQualityImage\", 1],\n    [\"T1HighQualityImagesUploadSettings\", \"shouldUploadHighQualityImages\", 1],\n    [\"T1SlideshowViewController\", \"_t1_shouldDisplayLoadHighQualityImageItemForImageDisplayView:highestQuality:\", 1]],\n  sensitive: [\n    [\"TFNTwitterAccount\", \"isSensitiveTweetWarningsComposeEnabled\", 0],\n    [\"TFNTwitterAccount\", \"isSensitiveTweetWarningsConsumeEnabled\", 0]],\n  unlock: [\n    [\"TFNTwitterCanonicalUser\", \"isProfileBioTranslatable\", 1],\n    [\"TFNTwitterAccount\", \"isEditProfileUsernameEnabled\", 1],\n    [\"TFNTwitterAccount\", \"isEditTweetConsumptionEnabled\", 1],\n    [\"T1TweetComposeViewController\", \"_t1_isVibeCompositionEnabled\", 1],\n    [\"T1TweetComposeViewController\", \"isTweetCollaborationEnabled\", 1],\n    [\"T1TweetComposeViewController\", \"_t1_canEnableCollaboration\", 1]],\n};\nconst switches = {};\nfor (const key in groups) switches[key] = groups[key].map(([c, sel, value]) => always(c, sel, value));\nfunction applySwitches() { for (const key in switches) for (const turn of switches[key]) turn(!!pref(key)); }\n\n// ---- 功能开关表：广告相关 key 返回 false；语音/4K/私信稍后回复返回 true ----\nhook(\"TPSTwitterFeatureSwitches\", \"boolForKey:\", (self, orig, key) => {\n  const k = String(key);\n  if (pref(\"noads\") && (k.startsWith(\"ad_formats_\") || k.startsWith(\"ad_\") ||\n      k.includes(\"_ads_\") || k === \"ads_enabled\")) return false;\n  if (pref(\"unlock\") && [\"voice_replies_enabled\", \"voice_creation_enabled\",\n      \"dm_reply_later_enabled\", \"media_upload_4k_enabled\"].includes(k)) return true;\n  return orig(key);\n});\n\n// ---- 时间线过滤：推广帖、话题、推荐关注、Premium 提示卡 ----\nconst kinds = {};\nfunction className(item) { try { return String(item.class()); } catch (e) { return \"\"; } }\nfunction isPromoted(item) {\n  try {\n    const name = className(item);\n    const kind = kinds[name] || (kinds[name] = name.includes(\"GoogleNativeAd\") ? \"ad\"\n      : item.respondsToSelector_(\"isPromoted\") ? \"post\"\n      : item.respondsToSelector_(\"scribeItem\") ? \"other\" : \"none\");\n    if (kind === \"ad\") return true;\n    if (kind === \"post\") return !!item.isPromoted();\n    if (kind === \"none\") return false;\n    const info = item.scribeItem();\n    return !!(info && (info.promoted_id || (info.objectForKey_ && info.objectForKey_(\"promoted_id\"))));\n  } catch (e) { return false; }\n}\nconst MODULE = [\"TwitterURT.URTModuleHeaderViewModel\", \"TwitterURT.URTModuleFooterViewModel\"];\nfunction dropItem(item, location) {\n  const name = className(item);\n  if (pref(\"noads\") && isPromoted(item)) return true;\n  if (pref(\"noads\") && location === \"OTHER\" &&\n      (MODULE.includes(name) || name === \"T1URTTimelineMessageItemViewModel\")) return true;\n  if (pref(\"premium\") && location === \"TIMELINE_HOME\" &&\n      name === \"T1URTTimelineMessageItemViewModel\") return true;\n  if (pref(\"topics\")) {\n    if (location === \"PROFILE_TWEETS\" &&\n        [\"T1URTTimelineUserItemViewModel\", \"T1TwitterSwift.URTTimelineCarouselViewModel\",\n         \"T1TwitterSwift.URTTimelineTopicCollectionViewModel\", ...MODULE].includes(name)) return true;\n    if (location === \"TIMELINE_HOME\") {\n      if (name.includes(\"URTTimelinePromptViewModel\")) return true;\n      try {\n        const banner = item.banner && item.banner();\n        if (banner && className(banner).includes(\"TFNTwitterURTTimelineStatusTopicBanner\")) return true;\n      } catch (e) {}\n    }\n  }\n  return false;\n}\nfunction clean(sections, location) {\n  if (!sections || !(pref(\"noads\") || pref(\"premium\") || pref(\"topics\"))) return sections;\n  let gone = 0;\n  const kept = sections.map(section => {\n    if (!Array.isArray(section)) return section;\n    const rest = section.filter(item => !dropItem(item, location));\n    gone += section.length - rest.length;\n    return rest;\n  });\n  if (!gone) return sections;\n  log(gone + \" promoted/topic items left out\");\n  return kept;\n}\nfunction locationOf(self) { try { return String(self.adDisplayLocation()); } catch (e) { return \"\"; } }\nhook(\"TFNItemsDataViewController\", \"setSections:restoreScrollPosition:\",\n  (self, orig, sections, restore) => orig(clean(sections, locationOf(self)), restore));\nhook(\"TFNItemsDataViewController\", \"updateSections:reconfigureItemIdentifiers:withRowAnimation:completion:\",\n  (self, orig, sections, ids, animation, done) => orig(clean(sections, locationOf(self)), ids, animation, done));\nfunction again() {\n  const Items = cls(\"TFNItemsDataViewController\"), seen = [];\n  if (!Items) return;\n  for (const list of views(\"UICollectionView\").concat(views(\"UITableView\")))\n    for (let r = list.nextResponder(); r; r = r.nextResponder())\n      if (r.isKindOfClass_(Items)) {\n        if (!seen.includes(r)) { seen.push(r); r.setSections_restoreScrollPosition_(r.sections(), true); }\n        break;\n      }\n}\n\n// ---- 隐藏浏览量/书签按钮：从推文操作按钮类列表里拿掉 ----\nhook(\"+TTAStatusInlineActionsView\",\n  \"_t1_inlineActionViewClassesForViewModel:options:displayType:account:\",\n  (self, orig, vm, options, displayType, account) => {\n    const classes = orig(vm, options, displayType, account);\n    if (!Array.isArray(classes) || !(pref(\"views\") || pref(\"bookmark\"))) return classes;\n    return classes.filter(c => {\n      const name = String(c);\n      if (pref(\"views\") && name.includes(\"TTAStatusInlineAnalyticsButton\")) return false;\n      if (pref(\"bookmark\") && name.includes(\"TTAStatusInlineBookmarkButton\")) return false;\n      return true;\n    });\n  });\n\n// ---- 隐藏 Grok 底栏标签（BHTwitter 自定义底栏同款做法：按 scribePage 隐藏 tabView）----\nhook(\"T1TabBarViewController\", \"loadView\", (self, orig) => {\n  orig();\n  if (!pref(\"grok\")) return;\n  try {\n    for (const tab of self.tabViews())\n      if (String(tab.scribePage()) === \"grok\") tab.setHidden_(true);\n  } catch (e) { log(\"hide grok tab failed\", String(e)); }\n});\n\napplySwitches();\nagain();\nonPrefs(() => { applySwitches(); again(); });\nlog(\"X增强已注入\");\n"
+}
