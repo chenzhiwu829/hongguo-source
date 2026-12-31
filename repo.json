@@ -5,13 +5,13 @@
   {
    "id": "local.hongguo.noads",
    "name": "红果去广告",
-   "version": "1.0",
+   "version": "1.1",
    "author": "类名依据 Honggo (SOLHK) 公开源码 Ads.m 的广告开关表",
    "description": "关掉红果短剧的开屏、信息流、暂停、贴片、评论广告和各种弹窗挂件。注入后生效，关掉红果就失效，需要重新注入。",
    "section": "Apps",
    "app": "com.phoenix.video",
-   "file": "packages/local.hongguo.noads-1.0.json",
-   "sha256": "b04f2930bd13cc8ab5ed391119dec862574285e91ce354c5ca246926317942c9"
+   "file": "packages/local.hongguo.noads-1.1.json",
+   "sha256": "f7ed20de20c667f21bc473989125b2bb75cc9beef6208ecebd77347131e1763a"
   },
   {
    "id": "local.x.enhance",
