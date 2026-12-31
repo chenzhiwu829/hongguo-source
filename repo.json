@@ -16,13 +16,13 @@
   {
    "id": "local.x.enhance",
    "name": "X增强",
-   "version": "1.0",
+   "version": "1.1",
    "author": "类名依据 BHTwitter (BandarHL) 开源源码 Tweak.x，时间线注入点同 jinsb 内置 X Lite",
    "description": "去推广帖/广告、去 Premium 推销、隐藏话题和推荐关注、隐藏浏览量、隐藏 Grok 标签、图片最高画质、关闭敏感内容警告。注入后生效，关掉 X 就失效，需要重新注入。注意别和内置 X Lite 同时开。",
    "section": "Apps",
    "app": "com.atebits.Tweetie2",
-   "file": "packages/local.x.enhance-1.0.json",
-   "sha256": "f96d0da5095e8dd0a4e5532b7d1dbf3efb13d9dc6a7ed62db5d653162458b9ec"
+   "file": "packages/local.x.enhance-1.1.json",
+   "sha256": "3c5b2f43697047bbcc5c303a2eaf262640e804adfa9766b4c09aa4e92b63d53b"
   }
  ]
 }
