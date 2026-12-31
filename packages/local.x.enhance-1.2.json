@@ -1,0 +1,72 @@
+{
+ "app": "com.atebits.Tweetie2",
+ "author": "类名依据 BHTwitter (BandarHL) 开源源码 Tweak.x，时间线注入点同 jinsb 内置 X Lite",
+ "description": "去推广帖/广告、去 Premium 推销、隐藏话题和推荐关注、隐藏浏览量、隐藏 Grok 标签、图片最高画质、关闭敏感内容警告。注入后生效，关掉 X 就失效，需要重新注入。注意别和内置 X Lite 同时开。",
+ "id": "local.x.enhance",
+ "name": "X增强",
+ "prefs": [
+  {
+   "default": true,
+   "key": "noads",
+   "kind": "switch",
+   "title": "去推广帖/广告"
+  },
+  {
+   "default": true,
+   "key": "premium",
+   "kind": "switch",
+   "title": "去 Premium 推销"
+  },
+  {
+   "default": true,
+   "key": "topics",
+   "kind": "switch",
+   "title": "隐藏话题和推荐关注"
+  },
+  {
+   "default": true,
+   "key": "views",
+   "kind": "switch",
+   "title": "隐藏浏览量"
+  },
+  {
+   "default": false,
+   "key": "bookmark",
+   "kind": "switch",
+   "title": "隐藏书签按钮"
+  },
+  {
+   "default": true,
+   "key": "grok",
+   "kind": "switch",
+   "title": "隐藏 Grok 标签"
+  },
+  {
+   "default": false,
+   "key": "spaces",
+   "kind": "switch",
+   "title": "隐藏 Spaces 栏"
+  },
+  {
+   "default": true,
+   "key": "quality",
+   "kind": "switch",
+   "title": "图片最高画质"
+  },
+  {
+   "default": true,
+   "key": "sensitive",
+   "kind": "switch",
+   "title": "关闭敏感内容警告"
+  },
+  {
+   "default": false,
+   "key": "unlock",
+   "kind": "switch",
+   "title": "解锁语音/4K上传/简介翻译等"
+  }
+ ],
+ "script": "// X增强 - jinsb app tweak，运行在 X (com.atebits.Tweetie2) 里。\n// 类名/方法名/判断逻辑依据：BHTwitter (github.com/BandarHL/BHTwitter) 开源 Tweak.x；\n// 时间线过滤的注入点 (TFNItemsDataViewController setSections/updateSections) 与\n// jinsb 内置 X Lite 相同（其类名依据 NeoFreeBird）。类不存在时 always/hook 自动无效。\n// v1.1 修复：①回复页广告漏网——光过滤 sections 不够（回复页的条目不一定走\n// setSections/updateSections），按 BHTwitter Tweak.x 的做法再加一层 cell 级兜底：\n// tableViewCellForItem:atIndexPath: 隐藏推广 cell + tableView:heightForRowAtIndexPath:\n// 高度归零，判断不看 adDisplayLocation，时间线/回复页/主页都覆盖；\n// ②Grok 标签隐藏不生效——BHTwitter 是启动时加载的 dylib，loadView 时机成立；\n// jinsb 是往已运行的 X 里注入，底栏早建好了，loadView 不会再来。改成注入时\n// 立即用 views(\"T1TabView\") 扫现有标签隐藏（同 jinsb 官方 FacebookPlusLite\n// “底栏在插件进来前已建好”的处理），loadView hook 保留给之后重建底栏时用。\n// v1.2 修复：①Grok 仍在——只认 scribePage==\"grok\" 太单一（新版底栏可能\n// scribePage 为空/改值，或 X 刷新底栏时把 hidden 还原）。改多重匹配：\n// scribePage 含 grok / panelID==14（NeoFreeBird 源码 Grok 面板号）/ title\n// 为 Grok / imageName 含 grok（T1TabView 的 title/imageName 属性见\n// NeoFreeBird T1Headers.h）；再 hook setVisibleTabEntries: 从入口把 Grok\n// 条目滤掉（NeoFreeBird 同款做法），setHidden: 兜底防还原，定时重扫。\n// 注入时日志打 tab pages: 一行列出每个标签的标识，方便真机定位。\n// ②卡顿——删掉 v1.1 的 tableView:heightForRowAtIndexPath: hook：它在滚动\n// 时高频触发，jinsb hook 每次约 1ms。代价：回复页漏网广告 cell 被隐藏后\n// 可能留一块空白高度（sections 过滤命中的不留）。boolForKey 加结果缓存。\n// 注意：和内置 X Lite 同时注入会重复过滤推广帖，建议只开一个。\n// 没移植的：下载视频/私信媒体保存（要往界面塞按钮和下载逻辑）、发推确认弹窗、\n// 自定义字体/底栏排序/背景图、翻译按钮、长按保存等需要 UI 注入或 block 的功能，\n// jinsb JS 做不到（block 不能从脚本传给 app）。\n\n// ---- 纯开关型：always(类, 方法, 0)=返回 NO/nil/不执行，1=返回 YES ----\nconst groups = {\n  noads: [\n    [\"TFNTwitterAccount\", \"isVideoDynamicAdEnabled\", 0]],\n  premium: [\n    [\"T1ProfileSummaryView\", \"shouldShowGetVerifiedButton\", 0],\n    [\"THFHomeTimelineContainerViewController\", \"_t1_showPremiumUpsellIfNeeded\", 0],\n    [\"THFHomeTimelineContainerViewController\", \"_t1_showPremiumUpsellIfNeededWithScribing:\", 0]],\n  spaces: [\n    [\"T1HomeTimelineItemsViewController\", \"_t1_initializeFleets\", 0],\n    [\"THFHomeTimelineItemsViewController\", \"_t1_initializeFleets\", 0]],\n  quality: [\n    [\"TFNTwitterAccount\", \"photoUploadHighQualityImagesSettingIsVisible\", 1],\n    [\"TFNTwitterAccount\", \"loadingHighestQualityImageVariantPermitted\", 1],\n    [\"TFNTwitterAccount\", \"isDoubleMaxZoomFor4KImagesEnabled\", 1],\n    [\"TFNTwitterMediaUploadConfiguration\", \"photoUploadHighQualityImagesSettingIsVisible\", 1],\n    [\"T1ImageDisplayView\", \"_tfn_shouldUseHighestQualityImage\", 1],\n    [\"T1ImageDisplayView\", \"_tfn_shouldUseHighQualityImage\", 1],\n    [\"T1HighQualityImagesUploadSettings\", \"shouldUploadHighQualityImages\", 1],\n    [\"T1SlideshowViewController\", \"_t1_shouldDisplayLoadHighQualityImageItemForImageDisplayView:highestQuality:\", 1]],\n  sensitive: [\n    [\"TFNTwitterAccount\", \"isSensitiveTweetWarningsComposeEnabled\", 0],\n    [\"TFNTwitterAccount\", \"isSensitiveTweetWarningsConsumeEnabled\", 0]],\n  unlock: [\n    [\"TFNTwitterCanonicalUser\", \"isProfileBioTranslatable\", 1],\n    [\"TFNTwitterAccount\", \"isEditProfileUsernameEnabled\", 1],\n    [\"TFNTwitterAccount\", \"isEditTweetConsumptionEnabled\", 1],\n    [\"T1TweetComposeViewController\", \"_t1_isVibeCompositionEnabled\", 1],\n    [\"T1TweetComposeViewController\", \"isTweetCollaborationEnabled\", 1],\n    [\"T1TweetComposeViewController\", \"_t1_canEnableCollaboration\", 1]],\n};\nconst switches = {};\nfor (const key in groups) switches[key] = groups[key].map(([c, sel, value]) => always(c, sel, value));\nfunction applySwitches() { for (const key in switches) for (const turn of switches[key]) turn(!!pref(key)); }\n\n// ---- 功能开关表：广告相关 key 返回 false；语音/4K/私信稍后回复返回 true ----\nconst boolCache = {};\nhook(\"TPSTwitterFeatureSwitches\", \"boolForKey:\", (self, orig, key) => {\n  const k = String(key);\n  const hit = boolCache[k];\n  if (hit !== undefined) return hit === null ? orig(key) : hit;\n  let value = null;\n  if (pref(\"noads\") && (k.startsWith(\"ad_formats_\") || k.startsWith(\"ad_\") ||\n      k.includes(\"_ads_\") || k === \"ads_enabled\")) value = false;\n  else if (pref(\"unlock\") && [\"voice_replies_enabled\", \"voice_creation_enabled\",\n      \"dm_reply_later_enabled\", \"media_upload_4k_enabled\"].includes(k)) value = true;\n  boolCache[k] = value;\n  return value === null ? orig(key) : value;\n});\n\n// ---- 时间线过滤：推广帖、话题、推荐关注、Premium 提示卡 ----\nconst kinds = {};\nfunction className(item) { try { return String(item.class()); } catch (e) { return \"\"; } }\nfunction isPromoted(item) {\n  try {\n    const name = className(item);\n    const kind = kinds[name] || (kinds[name] = name.includes(\"GoogleNativeAd\") ? \"ad\"\n      : item.respondsToSelector_(\"isPromoted\") ? \"post\"\n      : item.respondsToSelector_(\"scribeItem\") ? \"other\" : \"none\");\n    if (kind === \"ad\") return true;\n    if (kind === \"post\") return !!item.isPromoted();\n    if (kind === \"none\") return false;\n    const info = item.scribeItem();\n    return !!(info && (info.promoted_id || (info.objectForKey_ && info.objectForKey_(\"promoted_id\"))));\n  } catch (e) { return false; }\n}\nconst MODULE = [\"TwitterURT.URTModuleHeaderViewModel\", \"TwitterURT.URTModuleFooterViewModel\"];\nfunction dropItem(item, location) {\n  const name = className(item);\n  if (pref(\"noads\") && isPromoted(item)) return true;\n  if (pref(\"noads\") && location === \"OTHER\" &&\n      (MODULE.includes(name) || name === \"T1URTTimelineMessageItemViewModel\")) return true;\n  if (pref(\"premium\") && location === \"TIMELINE_HOME\" &&\n      name === \"T1URTTimelineMessageItemViewModel\") return true;\n  if (pref(\"topics\")) {\n    if (location === \"PROFILE_TWEETS\" &&\n        [\"T1URTTimelineUserItemViewModel\", \"T1TwitterSwift.URTTimelineCarouselViewModel\",\n         \"T1TwitterSwift.URTTimelineTopicCollectionViewModel\", ...MODULE].includes(name)) return true;\n    if (location === \"TIMELINE_HOME\") {\n      if (name.includes(\"URTTimelinePromptViewModel\")) return true;\n      try {\n        const banner = item.banner && item.banner();\n        if (banner && className(banner).includes(\"TFNTwitterURTTimelineStatusTopicBanner\")) return true;\n      } catch (e) {}\n    }\n  }\n  return false;\n}\nfunction clean(sections, location) {\n  if (!sections || !(pref(\"noads\") || pref(\"premium\") || pref(\"topics\"))) return sections;\n  let gone = 0;\n  const kept = sections.map(section => {\n    if (!Array.isArray(section)) return section;\n    const rest = section.filter(item => !dropItem(item, location));\n    gone += section.length - rest.length;\n    return rest;\n  });\n  if (!gone) return sections;\n  log(gone + \" promoted/topic items left out\");\n  return kept;\n}\nfunction locationOf(self) { try { return String(self.adDisplayLocation()); } catch (e) { return \"\"; } }\nhook(\"TFNItemsDataViewController\", \"setSections:restoreScrollPosition:\",\n  (self, orig, sections, restore) => orig(clean(sections, locationOf(self)), restore));\nhook(\"TFNItemsDataViewController\", \"updateSections:reconfigureItemIdentifiers:withRowAnimation:completion:\",\n  (self, orig, sections, ids, animation, done) => orig(clean(sections, locationOf(self)), ids, animation, done));\nfunction again() {\n  const Items = cls(\"TFNItemsDataViewController\"), seen = [];\n  if (!Items) return;\n  for (const list of views(\"UICollectionView\").concat(views(\"UITableView\")))\n    for (let r = list.nextResponder(); r; r = r.nextResponder())\n      if (r.isKindOfClass_(Items)) {\n        if (!seen.includes(r)) { seen.push(r); r.setSections_restoreScrollPosition_(r.sections(), true); }\n        break;\n      }\n}\n\n// ---- cell 级兜底（BHTwitter Tweak.x 同款注入点）：sections 过滤漏掉的\n// （回复页/对话页、注入前已填好的列表等），在出 cell 时再拦一次。\n// BHTwitter 只 setHidden:YES 不还原；这里按判断结果同步隐藏/还原，\n// 免得 cell 复用后正常帖子也被藏掉。\n// v1.2 不再 hook heightForRowAtIndexPath:（滚动高频、每次约 1ms，用户实测卡），\n// 漏网广告 cell 隐藏后可能留空白高度，换流畅。\nfunction dropAt(self, indexPath) {\n  if (!(pref(\"noads\") || pref(\"premium\") || pref(\"topics\"))) return false;\n  try { return dropItem(self.itemAtIndexPath_(indexPath), locationOf(self)); }\n  catch (e) { return false; }\n}\nhook(\"TFNItemsDataViewController\", \"tableViewCellForItem:atIndexPath:\",\n  (self, orig, item, indexPath) => {\n    const cell = orig(item, indexPath);\n    if (!(pref(\"noads\") || pref(\"premium\") || pref(\"topics\"))) return cell;\n    try { if (cell) cell.setHidden_(dropAt(self, indexPath)); } catch (e) {}\n    return cell;\n  });\n// BHTwitter：推广帖的卡片也藏掉\nhook(\"TFNTwitterStatus\", \"isCardHidden\",\n  (self, orig) => (pref(\"noads\") && self.isPromoted()) ? true : orig());\n\n// ---- 隐藏浏览量/书签按钮：从推文操作按钮类列表里拿掉 ----\nhook(\"+TTAStatusInlineActionsView\",\n  \"_t1_inlineActionViewClassesForViewModel:options:displayType:account:\",\n  (self, orig, vm, options, displayType, account) => {\n    const classes = orig(vm, options, displayType, account);\n    if (!Array.isArray(classes) || !(pref(\"views\") || pref(\"bookmark\"))) return classes;\n    return classes.filter(c => {\n      const name = String(c);\n      if (pref(\"views\") && name.includes(\"TTAStatusInlineAnalyticsButton\")) return false;\n      if (pref(\"bookmark\") && name.includes(\"TTAStatusInlineBookmarkButton\")) return false;\n      return true;\n    });\n  });\n\n// ---- 隐藏 Grok 底栏标签 ----\n// 多重匹配（出处：BHTwitter CustomTabBar pageID \"grok\" + Tweak.x 遍历\n// tabViews 按 scribePage 隐藏；NeoFreeBird T1Headers.h 的 T1TabView 有\n// panelID/title/imageName 属性，其源码里 Grok 面板号是 14、图标名含 grok）：\n// scribePage 含 grok，或 panelID==14，或 title 为 Grok，或 imageName 含\n// grok，或 accessibilityLabel 为 Grok（UIView 标准属性）。\n// jinsb 注入时底栏早建好了，所以：注入时扫现有 T1TabView 立即隐藏；\n// hook setVisibleTabEntries: 从入口滤掉 Grok 条目（底栏重建时生效，\n// NeoFreeBird 同款）；hook T1TabView setHidden: 防 X 刷新时还原；\n// 每 2 秒重扫一次兜底（同 jinsb 官方 ClearDock 的 every 做法，不挂\n// layoutSubviews 这类高频方法，免得又卡）。\nfunction tabInfo(tab) {\n  const read = name => { try { return tab[name](); } catch (e) { return null; } };\n  return { page: String(read(\"scribePage\") || \"\"), panel: Number(read(\"panelID\")),\n           title: String(read(\"title\") || \"\"), image: String(read(\"imageName\") || \"\"),\n           label: String(read(\"accessibilityLabel\") || \"\") };\n}\nfunction isGrokTab(tab) {\n  try {\n    const t = tabInfo(tab);\n    return t.page.toLowerCase().includes(\"grok\") || t.panel === 14 ||\n           t.title === \"Grok\" || t.image.toLowerCase().includes(\"grok\") ||\n           t.label === \"Grok\";\n  } catch (e) { return false; }\n}\nlet grokTabs = [];\nfunction applyGrok(hidden, quiet) {\n  let found = 0;\n  try {\n    const tabs = views(\"T1TabView\");\n    if (!quiet)\n      log(\"tab pages: \" + (tabs.length\n        ? tabs.map(tab => { const t = tabInfo(tab);\n            return (t.page || \"?\") + \"/\" + t.panel + \"/\" + (t.title || t.image || \"?\"); }).join(\", \")\n        : \"none (no T1TabView in windows)\"));\n    grokTabs = tabs.filter(isGrokTab);\n    for (const tab of grokTabs) {\n      let now = null;\n      try { now = !!tab.isHidden(); } catch (e) {}\n      if (now !== hidden) tab.setHidden_(hidden);\n      found++;\n    }\n  } catch (e) { log(\"hide grok tab failed\", String(e)); }\n  return found;\n}\nfunction hideGrok() {\n  const found = applyGrok(!!pref(\"grok\"), false);\n  log(\"grok tab \" + (pref(\"grok\") ? \"hidden\" : \"shown\") + \" (\" + found + \" found)\");\n  if (!pref(\"grok\")) {\n    // 入口过滤掉的条目靠 unhide 回不来，让导航控制器重算一遍可见标签\n    // （recalculateVisiblePanels 见 NeoFreeBird T1Headers.h）\n    try {\n      for (const tab of views(\"T1TabView\"))\n        for (let r = tab.nextResponder(); r; r = r.nextResponder())\n          if (r.respondsToSelector_(\"recalculateVisiblePanels\")) {\n            r.recalculateVisiblePanels(); return;\n          }\n    } catch (e) {}\n  }\n}\nhook(\"T1TabbedAppNavigationViewController\", \"setVisibleTabEntries:\",\n  (self, orig, entries) => {\n    if (!pref(\"grok\") || !Array.isArray(entries)) return orig(entries);\n    try {\n      const kept = entries.filter(entry => {\n        try { return !(entry.tabView && isGrokTab(entry.tabView())); }\n        catch (e) { return true; }\n      });\n      return orig(kept.length ? kept : entries);\n    } catch (e) { return orig(entries); }\n  });\nhook(\"T1TabBarViewController\", \"setTabViews:\", (self, orig, tabViews) => {\n  orig(tabViews);\n  if (pref(\"grok\")) applyGrok(true, true);\n});\nhook(\"T1TabView\", \"setHidden:\", (self, orig, hidden) =>\n  orig(pref(\"grok\") && isGrokTab(self) ? true : hidden));\n\napplySwitches();\nagain();\nhideGrok();\nafter(1, hideGrok);   // 注入瞬间底栏可能还没进窗口，1 秒后再扫一次\nevery(2, () => { if (pref(\"grok\")) applyGrok(true, true); });   // 防底栏刷新还原，2 秒一扫不挂高频 hook\nonPrefs(() => {\n  for (const k in boolCache) delete boolCache[k];\n  applySwitches(); again(); hideGrok();\n});\nonSwitch(on => { if (on) hideGrok(); else applyGrok(false); });\nlog(\"X增强已注入\");\n",
+ "section": "Apps",
+ "version": "1.2"
+}
