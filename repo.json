@@ -1,6 +1,6 @@
 {
- "name": "红果去广告源",
- "description": "给 jinsb 用的红果短剧去广告插件源，注入后生效，关掉红果失效。",
+ "name": "红果去广告 + X增强源",
+ "description": "给 jinsb 用的插件源：红果短剧去广告、X增强。注入后生效，关掉对应 app 失效。",
  "packages": [
   {
    "id": "local.hongguo.noads",
@@ -12,6 +12,17 @@
    "app": "com.phoenix.video",
    "file": "packages/local.hongguo.noads-1.0.json",
    "sha256": "b04f2930bd13cc8ab5ed391119dec862574285e91ce354c5ca246926317942c9"
+  },
+  {
+   "id": "local.x.enhance",
+   "name": "X增强",
+   "version": "1.0",
+   "author": "类名依据 BHTwitter (BandarHL) 开源源码 Tweak.x，时间线注入点同 jinsb 内置 X Lite",
+   "description": "去推广帖/广告、去 Premium 推销、隐藏话题和推荐关注、隐藏浏览量、隐藏 Grok 标签、图片最高画质、关闭敏感内容警告。注入后生效，关掉 X 就失效，需要重新注入。注意别和内置 X Lite 同时开。",
+   "section": "Apps",
+   "app": "com.atebits.Tweetie2",
+   "file": "packages/local.x.enhance-1.0.json",
+   "sha256": "f96d0da5095e8dd0a4e5532b7d1dbf3efb13d9dc6a7ed62db5d653162458b9ec"
   }
  ]
 }
