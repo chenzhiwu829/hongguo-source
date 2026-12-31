@@ -1,0 +1,42 @@
+{
+ "app": "com.ss.iphone.ugc.Aweme",
+ "author": "类名依据 DYKiller/DYYY 开源源码与 jinsb 内置 TikTok Lite，底栏类名经抖音图层S deb 核对",
+ "description": "去信息流广告、去开屏广告、关青少年模式/更新弹窗、隐藏底栏商城和朋友、进度条常显。注入后生效，关掉抖音就失效，需要重新注入。",
+ "id": "local.douyin.enhance",
+ "name": "抖音增强",
+ "prefs": [
+  {
+   "default": true,
+   "key": "noads",
+   "kind": "switch",
+   "title": "去信息流广告"
+  },
+  {
+   "default": true,
+   "key": "splash",
+   "kind": "switch",
+   "title": "去开屏广告"
+  },
+  {
+   "default": false,
+   "key": "popup",
+   "kind": "switch",
+   "title": "关青少年模式/更新弹窗"
+  },
+  {
+   "default": false,
+   "key": "tabbar",
+   "kind": "switch",
+   "title": "隐藏底栏商城和朋友"
+  },
+  {
+   "default": false,
+   "key": "progress",
+   "kind": "switch",
+   "title": "进度条常显"
+  }
+ ],
+ "section": "Apps",
+ "version": "1.0",
+ "script": "// 抖音增强 - jinsb app tweak，运行在抖音 (com.ss.iphone.ugc.Aweme) 里。\n// 类名/方法名依据（全部真实出处，不编）：\n// - 信息流广告过滤：jinsb 官方内置 TikTokLite（AWEHotListDataController\n//   handleResponseModel:pullType:pullSuccess: + awemeList + isAds，BHTikTok 同款\n//   广告标记）+ DYKiller (github.com/HierarchThurs/DYKiller，抖音专用开源插件)\n//   DKAdListFilter.xm（AWEListDataController setDataSource:/setFilteredDataSource:）\n//   与 DKContentFilterAds.m 的广告判据（checkIsAd/isHardAd/isAds）。\n// - 开屏广告：DYKiller DKSplashAdFilter.xm（AWEAwesomeSplashManager\n//   shouldShowAwesomeSplash / canShowSplashWithID:ttModel:）。注意 jinsb 是往\n//   已运行的抖音里注入，本轮开屏已经过去了，这组对注入后才触发的启动广告\n//   （如切后台回来弹的）有效。\n// - 青少年模式/更新弹窗：DYYY (github.com/huami1314/DYYY) DYYY.xm\n//   （AWETeenModeAlertView/AWETeenModeSimpleAlertView show、\n//   AWEVersionUpdateManager workflow/badgeModule/startVersionUpdateWorkflow:completion:）。\n// - 隐藏底栏商城/朋友：DYKiller DKTabBarRemoval.xm（AWENormalModeTabBar 的\n//   tabBarButtons，按钮 type 经 AWENormalModeTabBarItemConfigsMap sharedMap 的\n//   getTabIdWithTabBarItemType: 映射成 tabID，homepage_mall=商城、\n//   homepage_familiar=朋友）。DYKiller 还做剩余按钮等宽均分，这里只隐藏不均分，\n//   底栏可能留空位。用户发的抖音图层S deb 里也有 AWENormalModeTabBar /\n//   AWENormalModeTabBarItemConfigsMap / tabBarButtons / sharedMap，核对一致。\n// - 进度条常显：DYKiller DKProgressAlwaysVisible.xm\n//   （shouldTransparentProgressSliderOnStableState 返回 NO）+ BHTikTok\n//   AWEAwemeModel progressBarVisible/progressBarDraggable（TikTok 同源模型类，\n//   抖音版未单独验证，类/方法不存在时 always 自动无效）。\n// 没移植的：主页排版/壁纸封面/液态玻璃底栏等界面美化（抖音图层S 的主体，\n// 要往界面塞自定义视图）、无水印下载/保存媒体（DYKiller MediaSave 是长按菜单\n// UI 注入 + 下载逻辑）、直播/评论区净化（多为自有视图类改造），jinsb JS 做不到。\n// 类不存在时 always/hook 自动无效。\n\n// ---- 纯开关型：always(类, 方法, 0)=返回 NO/nil/不执行，1=返回 YES ----\nconst groups = {\n  splash: [\n    [\"AWEAwesomeSplashManager\", \"shouldShowAwesomeSplash\", 0],\n    [\"AWEAwesomeSplashManager\", \"canShowSplashWithID:ttModel:\", 0]],\n  popup: [\n    [\"AWETeenModeAlertView\", \"show\", 0],\n    [\"AWETeenModeSimpleAlertView\", \"show\", 0],\n    [\"AWEVersionUpdateManager\", \"workflow\", 0],\n    [\"AWEVersionUpdateManager\", \"badgeModule\", 0]],\n  progress: [\n    [\"AWEDProgressHidePluginContainer\", \"shouldTransparentProgressSliderOnStableState\", 0],\n    [\"AWEDProgressStateChangeContainer\", \"shouldTransparentProgressSliderOnStableState\", 0],\n    [\"AWEAwemeModel\", \"progressBarVisible\", 1],\n    [\"AWEAwemeModel\", \"progressBarDraggable\", 1]],\n};\nconst switches = {};\nfor (const key in groups) switches[key] = groups[key].map(([c, sel, value]) => always(c, sel, value));\nfunction applySwitches() { for (const key in switches) for (const turn of switches[key]) turn(!!pref(key)); }\n\n// 更新流程入口：DYYY 的做法是拦下后回调 completion，这里照做（回调失败就放行原流程）\nhook(\"AWEVersionUpdateManager\", \"startVersionUpdateWorkflow:completion:\",\n  (self, orig, arg, completion) => {\n    if (!pref(\"popup\")) return orig(arg, completion);\n    try { if (completion) completion(); } catch (e) { return orig(arg, completion); }\n  });\n\n// ---- 信息流广告过滤 ----\n// 广告判据同 DYKiller DKContentFilterAds.m：checkIsAd / isHardAd / isAds 任一为真\nfunction isAd(item) {\n  try {\n    for (const sel of [\"checkIsAd\", \"isHardAd\", \"isAds\"])\n      if (item.respondsToSelector_(sel) && item[sel]()) return true;\n  } catch (e) {}\n  return false;\n}\nfunction cleanList(list) {\n  if (!Array.isArray(list)) return list;\n  const kept = list.filter(item => !isAd(item));\n  if (kept.length && kept.length < list.length)\n    log((list.length - kept.length) + \" ads left out\");\n  return kept.length ? kept : list;\n}\n// jinsb 内置 TikTokLite 同款：推荐流响应里的 awemeList 先滤掉 isAds\nhook(\"AWEHotListDataController\", \"handleResponseModel:pullType:pullSuccess:\",\n  (self, orig, answer, type, ok) => {\n    try {\n      const videos = pref(\"noads\") && answer ? answer.awemeList() : null;\n      if (videos) {\n        const kept = videos.filter(v => !v.isAds());\n        if (kept.length && kept.length < videos.length) {\n          answer.setAwemeList_(kept);\n          log((videos.length - kept.length) + \" ads left out\");\n        }\n      }\n    } catch (e) { log(\"list not read: \" + e); }\n    orig(answer, type, ok);\n  });\n// DYKiller DKAdListFilter 同款：列表写入前过滤（用户主页作品列表除外，同 DYKiller）\nfor (const sel of [\"setDataSource:\", \"setFilteredDataSource:\"]) {\n  hook(\"AWEListDataController\", sel, (self, orig, array) => {\n    if (!pref(\"noads\")) return orig(array);\n    try {\n      if (String(self.class()).includes(\"AWEUserPostsDataManager\")) return orig(array);\n    } catch (e) {}\n    return orig(cleanList(array));\n  });\n}\n\n// ---- 隐藏底栏商城/朋友 ----\n// tabID 依据 DYKiller DKTabBarRemoval.xm：homepage_mall=商城、homepage_familiar=朋友\nconst HIDE_TABS = [\"homepage_mall\", \"homepage_familiar\"];\nconst tabIdCache = {};\nfunction tabIdOf(button) {\n  try {\n    const type = button.type();\n    if (tabIdCache[type] !== undefined) return tabIdCache[type];\n    const map = cls(\"AWENormalModeTabBarItemConfigsMap\").sharedMap();\n    const id = String(map.getTabIdWithTabBarItemType_(type));\n    return (tabIdCache[type] = id && id !== \"null\" ? id : \"\");\n  } catch (e) { return \"\"; }\n}\nfunction applyTabBar() {\n  let found = 0;\n  try {\n    for (const bar of views(\"AWENormalModeTabBar\"))\n      for (const button of bar.tabBarButtons() || [])\n        if (HIDE_TABS.includes(tabIdOf(button))) {\n          button.setHidden_(!!pref(\"tabbar\"));\n          found++;\n        }\n  } catch (e) { log(\"hide tab bar buttons failed\", String(e)); }\n  log(\"mall/friend tab buttons \" + (pref(\"tabbar\") ? \"hidden\" : \"shown\") +\n      \" (\" + found + \" found)\");\n}\n// 底栏重排时重新同步隐藏状态（DYKiller 也是挂 layoutSubviews）\nhook(\"AWENormalModeTabBar\", \"layoutSubviews\", (self, orig) => {\n  orig();\n  if (pref(\"tabbar\")) applyTabBar();\n});\n\napplySwitches();\napplyTabBar();\nafter(1, applyTabBar);   // 注入瞬间底栏可能还没进窗口，1 秒后再扫一次\nonPrefs(() => { applySwitches(); applyTabBar(); });\nonSwitch(on => { if (on) applyTabBar(); });\nlog(\"抖音增强已注入\");\n"
+}
