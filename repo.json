@@ -1,6 +1,6 @@
 {
- "name": "红果去广告 + X增强源",
- "description": "给 jinsb 用的插件源：红果短剧去广告、X增强。注入后生效，关掉对应 app 失效。",
+ "name": "红果去广告 + X增强 + 抖音增强源",
+ "description": "给 jinsb 用的插件源：红果短剧去广告、X增强、抖音增强。注入后生效，关掉对应 app 失效。",
  "packages": [
   {
    "id": "local.hongguo.noads",
@@ -23,6 +23,17 @@
    "app": "com.atebits.Tweetie2",
    "file": "packages/local.x.enhance-1.1.json",
    "sha256": "3c5b2f43697047bbcc5c303a2eaf262640e804adfa9766b4c09aa4e92b63d53b"
+  },
+  {
+   "id": "local.douyin.enhance",
+   "name": "抖音增强",
+   "version": "1.0",
+   "author": "类名依据 DYKiller/DYYY 开源源码与 jinsb 内置 TikTok Lite，底栏类名经抖音图层S deb 核对",
+   "description": "去信息流广告、去开屏广告、关青少年模式/更新弹窗、隐藏底栏商城和朋友、进度条常显。注入后生效，关掉抖音就失效，需要重新注入。",
+   "section": "Apps",
+   "app": "com.ss.iphone.ugc.Aweme",
+   "file": "packages/local.douyin.enhance-1.0.json",
+   "sha256": "90e3515951d3aaa9632d49b92502ae9083c9dd57e974f99648a0af58acbd9d9c"
   }
  ]
 }
